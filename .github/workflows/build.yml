@@ -92,6 +92,9 @@ jobs:
           [aqt]
           baseurl: $mirror
 
+          [requests]
+          INSECURE_NOT_FOR_PRODUCTION_ignore_hash: True
+
           [mirrors]
           trusted_mirrors: $mirror
           "@ | Set-Content -Path "$env:TEMP\aqt.ini"

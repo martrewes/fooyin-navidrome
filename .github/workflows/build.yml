@@ -86,9 +86,10 @@ jobs:
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
-          version: ${{ steps.sdk.outputs.qt_version }}
+          version: '6.10.*'
           host: windows
           target: desktop
+          arch: win64_msvc2022_64
           archives: 'qtbase'
 
       - name: Setup MSVC

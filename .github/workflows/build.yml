@@ -82,14 +82,14 @@ jobs:
           }
           Write-Host "Detected Qt version: $qtVer"
           "qt_version=$qtVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-
+          
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
           version: ${{ steps.sdk.outputs.qt_version }}
           host: windows
           target: desktop
-          arch: win64_msvc2022_64
+          archives: 'qtbase'
 
       - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@v1
@@ -101,9 +101,8 @@ jobs:
         run: |
           cmake -S . -B build -G Ninja `
             -DCMAKE_BUILD_TYPE=Release `
-            -DCMAKE_PREFIX_PATH="$PWD\fooyin-sdk;$env:Qt6_DIR"
+            -DCMAKE_PREFIX_PATH="$PWD\fooyin-sdk;$env:QT_ROOT_DIR"
           cmake --build build --target package_plugin
-
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v5
         with:

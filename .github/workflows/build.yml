@@ -83,14 +83,19 @@ jobs:
           Write-Host "Detected Qt version: $qtVer"
           "qt_version=$qtVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           
-      - name: Install Qt
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: ${{ steps.sdk.outputs.qt_version }}
-          host: windows
-          target: desktop
-          archives: 'qtbase'
-          extra: '--base https://qt.io'
+      - name: Install Qt 6.12
+        shell: pwsh
+        run: |
+          pip install --quiet aqtinstall
+          $qtVer = "${{ steps.sdk.outputs.qt_version }}"
+          $arches = python -m aqt list-qt windows desktop --arch $qtVer
+          Write-Host "Available Qt $qtVer architectures: $arches"
+          $arch = ($arches -split '\s+' | Where-Object { $_ -match 'msvc.*_64$' } | Select-Object -First 1)
+          Write-Host "Installing Qt $qtVer ($arch)..."
+          python -m aqt install-qt windows desktop $qtVer $arch --outputdir "$env:RUNNER_WORKSPACE\Qt" --archives qtbase
+          $qtRoot = Get-ChildItem "$env:RUNNER_WORKSPACE\Qt\$qtVer\*" | Select-Object -First 1
+          "QT_ROOT_DIR=$($qtRoot.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "$($qtRoot.FullName)\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
 
       - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@v1

@@ -30,21 +30,15 @@ jobs:
       - name: Download Fooyin Linux SDK
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.inputs.fooyin_tag }}
         run: |
-          if [ -n "$TAG" ]; then
-            API_URL="https://github.com"
-          else
-            API_URL="https://github.com"
-          fi
-          ASSET_URL=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "$API_URL" \
-
-            | jq -r '.assets[] | select(.name | test("fooyin-sdk-.*linux.*\\.tar\\.xz$")) | .browser_download_url' \
-            | head -n 1)
-          echo "Downloading $ASSET_URL"
-          curl -fsSL "$ASSET_URL" -o fooyin-sdk.tar.xz
           mkdir -p fooyin-sdk
-          tar -xJf fooyin-sdk.tar.xz -C fooyin-sdk --strip-components=1
+          if [ "$FOOYIN_RELEASE_TAG" = "latest" ]; then
+            gh release download --repo fooyin/fooyin --pattern "fooyin-sdk-*-linux-x64-*.tar.xz" -D /tmp
+          else
+            gh release download "$FOOYIN_RELEASE_TAG" --repo fooyin/fooyin --pattern "fooyin-sdk-*-linux-x64-*.tar.xz" -D /tmp
+          fi
+          tar -xJf /tmp/fooyin-sdk-*-linux-x64-*.tar.xz -C fooyin-sdk --strip-components=1
+          cat fooyin-sdk/sdk-manifest.json
 
       - name: Install matching Qt 6
         uses: jurplel/install-qt-action@v4
@@ -75,28 +69,21 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1
 
       - name: Download Fooyin Windows SDK
-        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.inputs.fooyin_tag }}
+        shell: pwsh
         run: |
-          $headers = @{ Authorization = "Bearer $env:GH_TOKEN" }
-          $apiUrl = if ($env:TAG) {
-            "https://github.com"
+          New-Item -ItemType Directory -Force -Path fooyin-sdk | Out-Null
+          if ($env:FOOYIN_RELEASE_TAG -eq "latest") {
+            gh release download --repo fooyin/fooyin --pattern "fooyin-sdk-*-windows-x64-*.zip" -D $env:TEMP
           } else {
-            "https://github.com"
+            gh release download $env:FOOYIN_RELEASE_TAG --repo fooyin/fooyin --pattern "fooyin-sdk-*-windows-x64-*.zip" -D $env:TEMP
           }
-          $release = Invoke-RestMethod -Uri $apiUrl -Headers $headers
-          $asset = $release.assets | Where-Object { $_.name -match 'fooyin-sdk-.*win.*\.zip$' } | Select-Object -First 1
-          Write-Host "Downloading $($asset.browser_download_url)"
-          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile fooyin-sdk.zip
-          Expand-Archive -Path fooyin-sdk.zip -DestinationPath fooyin-sdk-raw
-          $inner = Get-ChildItem fooyin-sdk-raw -Directory | Select-Object -First 1
-          if ($inner -and (Test-Path "$($inner.FullName)\lib\cmake")) {
-            Move-Item $inner.FullName fooyin-sdk
-          } else {
-            Move-Item fooyin-sdk-raw fooyin-sdk
-          }
+          $zip = Get-ChildItem "$env:TEMP\fooyin-sdk-*-windows-x64-*.zip" | Select-Object -First 1
+          Expand-Archive -Path $zip.FullName -DestinationPath "$env:TEMP\fooyin-sdk-extract" -Force
+          $inner = Get-ChildItem "$env:TEMP\fooyin-sdk-extract" | Select-Object -First 1
+          Move-Item "$($inner.FullName)\*" fooyin-sdk
+          Get-Content fooyin-sdk\sdk-manifest.json
 
       - name: Install matching Qt 6
         uses: jurplel/install-qt-action@v4

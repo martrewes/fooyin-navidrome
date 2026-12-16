@@ -10,8 +10,10 @@ Browse and stream music from a Navidrome / Subsonic server in Fooyin
 
 ## TODO
 
-- [ ] Cover Art so appears like Local
+- [x] Cover Art so appears like Local
 - [ ] Make Searchable
-- [ ] Scrobbling back to played tracks and now playing Navidrome
+- [x] Scrobbling back to played tracks and now playing Navidrome
+- [x] Sync loved tracks between Navidrome and Fooyin
+- [x] Create plugin file and mark release (Windows untested)
 - [ ] Provide proper build/installation instructions
 - [ ] _Anything else I can find_

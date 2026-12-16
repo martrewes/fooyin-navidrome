@@ -4,6 +4,7 @@
 #include <utils/settings/settingsmanager.h>
 
 #include <QAction>
+#include <QCheckBox>
 #include <QCryptographicHash>
 #include <QFormLayout>
 #include <QGroupBox>
@@ -35,13 +36,15 @@ NavidromeSettingsWidget::NavidromeSettingsWidget(Fooyin::SettingsManager* settin
     , m_urlEdit(new QLineEdit(this))
     , m_userEdit(new QLineEdit(this))
     , m_passEdit(new QLineEdit(this))
+    , m_nowPlayingCheck(new QCheckBox(tr("Report Now Playing status to Navidrome"), this))
+    , m_scrobbleCheck(new QCheckBox(tr("Scrobble played tracks to Navidrome"), this))
     , m_testBtn(new QPushButton(tr("Test Connection"), this))
     , m_statusLabel(new QLabel(this))
 {
     auto* mainLayout = new QVBoxLayout(this);
 
-    auto* group      = new QGroupBox(tr("Server Connection"), this);
-    auto* formLayout = new QFormLayout(group);
+    auto* connGroup  = new QGroupBox(tr("Server Connection"), this);
+    auto* formLayout = new QFormLayout(connGroup);
 
     m_urlEdit->setPlaceholderText(QStringLiteral("https://example.com"));
     m_userEdit->setPlaceholderText(tr("Username"));
@@ -64,7 +67,13 @@ NavidromeSettingsWidget::NavidromeSettingsWidget(Fooyin::SettingsManager* settin
     testRow->addWidget(m_statusLabel, 1);
     formLayout->addRow(QString(), testRow);
 
-    mainLayout->addWidget(group);
+    auto* playbackGroup  = new QGroupBox(tr("Playback Reporting"), this);
+    auto* playbackLayout = new QVBoxLayout(playbackGroup);
+    playbackLayout->addWidget(m_nowPlayingCheck);
+    playbackLayout->addWidget(m_scrobbleCheck);
+
+    mainLayout->addWidget(connGroup);
+    mainLayout->addWidget(playbackGroup);
     mainLayout->addStretch();
 
     connect(m_testBtn, &QPushButton::clicked, this, &NavidromeSettingsWidget::testConnection);
@@ -75,6 +84,9 @@ void NavidromeSettingsWidget::load()
     m_urlEdit->setText(m_settings->value(NavidromeKeys::ServerUrl).toString());
     m_userEdit->setText(m_settings->value(NavidromeKeys::Username).toString());
     m_passEdit->setText(m_settings->value(NavidromeKeys::Password).toString());
+    m_nowPlayingCheck->setChecked(m_settings->value(NavidromeKeys::EnableNowPlaying).toBool());
+    m_scrobbleCheck->setChecked(m_settings->value(NavidromeKeys::EnableScrobbling).toBool());
+    m_favouriteSyncCheck->setChecked(m_settings->value(NavidromeKeys::EnableFavouriteSync).toBool());
     m_statusLabel->clear();
 }
 
@@ -89,6 +101,9 @@ void NavidromeSettingsWidget::apply()
     m_settings->set(NavidromeKeys::ServerUrl, url);
     m_settings->set(NavidromeKeys::Username, m_userEdit->text().trimmed());
     m_settings->set(NavidromeKeys::Password, m_passEdit->text());
+    m_settings->set(NavidromeKeys::EnableNowPlaying, m_nowPlayingCheck->isChecked());
+    m_settings->set(NavidromeKeys::EnableScrobbling, m_scrobbleCheck->isChecked());
+    m_settings->set(NavidromeKeys::EnableFavouriteSync, m_favouriteSyncCheck->isChecked());
 }
 
 void NavidromeSettingsWidget::reset()
@@ -96,6 +111,9 @@ void NavidromeSettingsWidget::reset()
     m_settings->reset(NavidromeKeys::ServerUrl);
     m_settings->reset(NavidromeKeys::Username);
     m_settings->reset(NavidromeKeys::Password);
+    m_settings->reset(NavidromeKeys::EnableNowPlaying);
+    m_settings->reset(NavidromeKeys::EnableScrobbling);
+    m_settings->reset(NavidromeKeys::EnableFavouriteSync);
     load();
 }
 

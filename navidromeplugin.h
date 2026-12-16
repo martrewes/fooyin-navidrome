@@ -4,6 +4,9 @@
 #include <core/plugins/plugin.h>
 #include <gui/plugins/guiplugin.h>
 
+class NavidromeCoverProvider;
+class NavidromeScrobbler;
+
 namespace Fooyin {
 class PlayerController;
 class PlaylistHandler;
@@ -27,4 +30,6 @@ private:
     Fooyin::PlayerController* m_playerController{nullptr};
     Fooyin::PlaylistHandler* m_playlistHandler{nullptr};
     Fooyin::SettingsManager* m_settings{nullptr};
+    NavidromeCoverProvider* m_coverProvider{nullptr};
+    NavidromeScrobbler* m_scrobbler{nullptr};
 };

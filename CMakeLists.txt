@@ -15,10 +15,19 @@ create_fooyin_plugin(
         Fooyin::Utils
         Qt6::Network
     SOURCES
+        navidromecoverprovider.h
+        navidromecoverprovider.cpp
         navidromeplugin.h
         navidromeplugin.cpp
+        navidromescrobbler.h
+        navidromescrobbler.cpp
         navidromesettings.h
         navidromesettings.cpp
         navidromewidget.h
         navidromewidget.cpp
+)
+
+create_fooyin_plugin_bundle(
+    navidrome
+    NAME navidrome
 )

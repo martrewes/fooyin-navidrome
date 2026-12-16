@@ -1,0 +1,136 @@
+name: Build Fooyin Plugin
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      fooyin_tag:
+        description: 'Fooyin release tag (e.g. v0.9.0, or leave empty for latest)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux:
+    name: Linux (x64)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build jq curl libgl1-mesa-dev libxkbcommon-dev
+
+      - name: Download Fooyin Linux SDK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.fooyin_tag }}
+        run: |
+          if [ -n "$TAG" ]; then
+            API_URL="https://github.com"
+          else
+            API_URL="https://github.com"
+          fi
+          ASSET_URL=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "$API_URL" \
+
+            | jq -r '.assets[] | select(.name | test("fooyin-sdk-.*linux.*\\.tar\\.xz$")) | .browser_download_url' \
+            | head -n 1)
+          echo "Downloading $ASSET_URL"
+          curl -fsSL "$ASSET_URL" -o fooyin-sdk.tar.xz
+          mkdir -p fooyin-sdk
+          tar -xJf fooyin-sdk.tar.xz -C fooyin-sdk --strip-components=1
+
+      - name: Install matching Qt 6
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.*'
+          modules: 'qtnetwork'
+
+      - name: Configure & Package Plugin
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$PWD/fooyin-sdk;$Qt6_DIR"
+          cmake --build build --target package_plugin
+
+      - name: Upload Linux .fyplugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: navidrome-linux-x64
+          path: build/*.fyplugin
+
+  build-windows:
+    name: Windows (x64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup MSVC & Ninja
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Download Fooyin Windows SDK
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.fooyin_tag }}
+        run: |
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN" }
+          $apiUrl = if ($env:TAG) {
+            "https://github.com"
+          } else {
+            "https://github.com"
+          }
+          $release = Invoke-RestMethod -Uri $apiUrl -Headers $headers
+          $asset = $release.assets | Where-Object { $_.name -match 'fooyin-sdk-.*win.*\.zip$' } | Select-Object -First 1
+          Write-Host "Downloading $($asset.browser_download_url)"
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile fooyin-sdk.zip
+          Expand-Archive -Path fooyin-sdk.zip -DestinationPath fooyin-sdk-raw
+          $inner = Get-ChildItem fooyin-sdk-raw -Directory | Select-Object -First 1
+          if ($inner -and (Test-Path "$($inner.FullName)\lib\cmake")) {
+            Move-Item $inner.FullName fooyin-sdk
+          } else {
+            Move-Item fooyin-sdk-raw fooyin-sdk
+          }
+
+      - name: Install matching Qt 6
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.*'
+          arch: 'win64_msvc2022_64'
+          modules: 'qtnetwork'
+
+      - name: Configure & Package Plugin
+        shell: pwsh
+        run: |
+          cmake -S . -B build -G Ninja `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_PREFIX_PATH="$PWD/fooyin-sdk;$env:Qt6_DIR"
+          cmake --build build --target package_plugin
+
+      - name: Upload Windows .fyplugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: navidrome-windows-x64
+          path: build/*.fyplugin
+
+  release:
+    name: Create GitHub Release
+    needs: [ build-linux, build-windows ]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*.fyplugin

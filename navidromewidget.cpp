@@ -1,11 +1,13 @@
 #include "navidromewidget.h"
+#include "navidromecoverprovider.h"
+#include "navidromescrobbler.h"
 #include "navidromesettings.h"
 
 #include <core/player/playercontroller.h>
 #include <core/playlist/playlisthandler.h>
 #include <core/track.h>
-#include <utils/settings/settingsmanager.h>
 #include <gui/playlist/currentplaylistcontroller.h>
+#include <utils/settings/settingsmanager.h>
 
 #include <QCryptographicHash>
 #include <QHBoxLayout>
@@ -19,58 +21,54 @@
 #include <QSplitter>
 #include <QUrlQuery>
 
-NavidromeWidget::NavidromeWidget(Fooyin::PlayerController* playerController,
-                                 Fooyin::PlaylistHandler* playlistHandler,
-                                 Fooyin::CurrentPlaylistController* playlistSelection,
-                                 Fooyin::SettingsManager* settings,
-                                 QWidget* parent)
-    : Fooyin::FyWidget(parent)
-    , m_playerController(playerController)
-    , m_playlistHandler(playlistHandler)
-    , m_playlistSelection(playlistSelection)
-    , m_settings(settings)
-    , m_network(new QNetworkAccessManager(this))
-    , m_artistList(new QListWidget(this))
-    , m_albumList(new QListWidget(this))
+NavidromeWidget::NavidromeWidget(Fooyin::PlayerController *playerController,
+                                 Fooyin::PlaylistHandler *playlistHandler,
+                                 Fooyin::CurrentPlaylistController *playlistSelection,
+                                 NavidromeCoverProvider *coverProvider,
+                                 NavidromeScrobbler *scrobbler,
+                                 Fooyin::SettingsManager *settings,
+                                 QWidget *parent)
+    : Fooyin::FyWidget(parent), m_playerController(playerController), m_playlistHandler(playlistHandler), m_playlistSelection(playlistSelection), m_coverProvider(coverProvider), m_scrobbler(scrobbler), m_settings(settings), m_network(new QNetworkAccessManager(this)), m_artistList(new QListWidget(this)), m_albumList(new QListWidget(this))
 {
-    auto* layout   = new QHBoxLayout(this);
-    auto* splitter = new QSplitter(Qt::Horizontal, this);
+    auto *layout = new QHBoxLayout(this);
+    auto *splitter = new QSplitter(Qt::Horizontal, this);
     layout->setContentsMargins(0, 0, 0, 0);
 
     splitter->addWidget(m_artistList);
     splitter->addWidget(m_albumList);
     layout->addWidget(splitter);
 
-    connect(m_artistList, &QListWidget::currentItemChanged, this, [this](QListWidgetItem* current) {
+    connect(m_artistList, &QListWidget::currentItemChanged, this, [this](QListWidgetItem *current)
+            {
         if(current) {
             fetchAlbumsForArtist(current->data(Qt::UserRole).toString());
-        }
-    });
+        } });
 
-    connect(m_albumList, &QListWidget::currentItemChanged, this, [this](QListWidgetItem* current) {
+    connect(m_albumList, &QListWidget::currentItemChanged, this, [this](QListWidgetItem *current)
+            {
         if(current) {
             loadAlbum(current->data(Qt::UserRole).toString(), false);
-        }
-    });
+        } });
 
-    connect(m_albumList, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem* item) {
+    connect(m_albumList, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem *item)
+            {
         if(item) {
             loadAlbum(item->data(Qt::UserRole).toString(), true);
-        }
-    });
+        } });
 
     m_settings->subscribe(NavidromeKeys::ServerUrl, this, &NavidromeWidget::fetchArtists);
     m_settings->subscribe(NavidromeKeys::Username, this, &NavidromeWidget::fetchArtists);
     m_settings->subscribe(NavidromeKeys::Password, this, &NavidromeWidget::fetchArtists);
 
-    if(!m_settings->value(NavidromeKeys::ServerUrl).toString().isEmpty()) {
+    if (!m_settings->value(NavidromeKeys::ServerUrl).toString().isEmpty())
+    {
         fetchArtists();
     }
 }
 
 QString NavidromeWidget::name() const
 {
-    return tr("Navidrome");
+    return tr("Navidrome Browser");
 }
 
 QString NavidromeWidget::layoutName() const
@@ -78,15 +76,15 @@ QString NavidromeWidget::layoutName() const
     return QStringLiteral("NavidromeBrowser");
 }
 
-QUrl NavidromeWidget::buildSubsonicUrl(const QString& endpoint,
-                                       const QList<QPair<QString, QString>>& params) const
+QUrl NavidromeWidget::buildSubsonicUrl(const QString &endpoint,
+                                       const QList<QPair<QString, QString>> &params) const
 {
     const QString serverUrl = m_settings->value(NavidromeKeys::ServerUrl).toString();
-    const QString username  = m_settings->value(NavidromeKeys::Username).toString();
-    const QString password  = m_settings->value(NavidromeKeys::Password).toString();
+    const QString username = m_settings->value(NavidromeKeys::Username).toString();
+    const QString password = m_settings->value(NavidromeKeys::Password).toString();
 
-    const QString salt  = QString::number(QRandomGenerator::global()->generate64(), 16);
-    const QByteArray raw  = (password + salt).toUtf8();
+    const QString salt = QString::number(QRandomGenerator::global()->generate64(), 16);
+    const QByteArray raw = (password + salt).toUtf8();
     const QString token = QString::fromLatin1(QCryptographicHash::hash(raw, QCryptographicHash::Md5).toHex());
 
     QUrl url(serverUrl + QStringLiteral("/rest/") + endpoint);
@@ -98,7 +96,8 @@ QUrl NavidromeWidget::buildSubsonicUrl(const QString& endpoint,
     query.addQueryItem(QStringLiteral("c"), QStringLiteral("fooyin-navidrome"));
     query.addQueryItem(QStringLiteral("f"), QStringLiteral("json"));
 
-    for(const auto& [key, val] : params) {
+    for (const auto &[key, val] : params)
+    {
         query.addQueryItem(key, val);
     }
 
@@ -108,8 +107,9 @@ QUrl NavidromeWidget::buildSubsonicUrl(const QString& endpoint,
 
 void NavidromeWidget::fetchArtists()
 {
-    auto* reply = m_network->get(QNetworkRequest(buildSubsonicUrl(QStringLiteral("getArtists"))));
-    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+    auto *reply = m_network->get(QNetworkRequest(buildSubsonicUrl(QStringLiteral("getArtists"))));
+    connect(reply, &QNetworkReply::finished, this, [this, reply]()
+            {
         reply->deleteLater();
         if(reply->error() != QNetworkReply::NoError) {
             return;
@@ -128,15 +128,15 @@ void NavidromeWidget::fetchArtists()
                 auto* item     = new QListWidgetItem(obj[QStringLiteral("name")].toString(), m_artistList);
                 item->setData(Qt::UserRole, obj[QStringLiteral("id")].toString());
             }
-        }
-    });
+        } });
 }
 
-void NavidromeWidget::fetchAlbumsForArtist(const QString& artistId)
+void NavidromeWidget::fetchAlbumsForArtist(const QString &artistId)
 {
     const auto url = buildSubsonicUrl(QStringLiteral("getArtist"), {{QStringLiteral("id"), artistId}});
-    auto* reply    = m_network->get(QNetworkRequest(url));
-    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+    auto *reply = m_network->get(QNetworkRequest(url));
+    connect(reply, &QNetworkReply::finished, this, [this, reply]()
+            {
         reply->deleteLater();
         if(reply->error() != QNetworkReply::NoError) {
             return;
@@ -153,25 +153,26 @@ void NavidromeWidget::fetchAlbumsForArtist(const QString& artistId)
             const auto obj = albumVal.toObject();
             auto* item     = new QListWidgetItem(obj[QStringLiteral("name")].toString(), m_albumList);
             item->setData(Qt::UserRole, obj[QStringLiteral("id")].toString());
-        }
-    });
+        } });
 }
 
-void NavidromeWidget::loadAlbum(const QString& albumId, bool autoPlay)
+void NavidromeWidget::loadAlbum(const QString &albumId, bool autoPlay)
 {
     const auto url = buildSubsonicUrl(QStringLiteral("getAlbum"), {{QStringLiteral("id"), albumId}});
-    auto* reply    = m_network->get(QNetworkRequest(url));
-    connect(reply, &QNetworkReply::finished, this, [this, reply, autoPlay]() {
+    auto *reply = m_network->get(QNetworkRequest(url));
+    connect(reply, &QNetworkReply::finished, this, [this, reply, autoPlay]()
+            {
         reply->deleteLater();
         if(reply->error() != QNetworkReply::NoError || !m_playlistHandler) {
             return;
         }
 
-        const auto root  = QJsonDocument::fromJson(reply->readAll()).object();
-        const auto songs = root[QStringLiteral("subsonic-response")]
-                               .toObject()[QStringLiteral("album")]
-                               .toObject()[QStringLiteral("song")]
-                               .toArray();
+        const auto root     = QJsonDocument::fromJson(reply->readAll()).object();
+        const auto albumObj = root[QStringLiteral("subsonic-response")]
+                                  .toObject()[QStringLiteral("album")]
+                                  .toObject();
+        const QString albumCoverId = albumObj[QStringLiteral("coverArt")].toString();
+        const auto songs           = albumObj[QStringLiteral("song")].toArray();
 
         Fooyin::TrackList tracks;
         for(const auto& songVal : songs) {
@@ -196,29 +197,51 @@ void NavidromeWidget::loadAlbum(const QString& albumId, bool autoPlay)
             track.setBitrate(obj[QStringLiteral("bitRate")].toInt());
             track.setDuration(static_cast<uint64_t>(obj[QStringLiteral("duration")].toInt()) * 1000);
 
+            const QString coverId = !albumCoverId.isEmpty() ? albumCoverId : obj[QStringLiteral("coverArt")].toString();
+            if(!coverId.isEmpty()) {
+                track.addExtraTag(QStringLiteral("NAVIDROME_COVER_ID"), coverId);
+            }
+
+            const bool isStarred = obj.contains(QStringLiteral("starred"))
+                                && !obj[QStringLiteral("starred")].toString().isEmpty();
+            if(m_settings->value(NavidromeKeys::EnableFavouriteSync).toBool()) {
+                track.setLoved(isStarred);
+            }
+            if(m_scrobbler) {
+                m_scrobbler->recordInitialLovedState(id, isStarred);
+            }
+
             tracks.push_back(track);
         }
 
         if(!tracks.empty()) {
-            Fooyin::Playlist* playlist = m_playlistSelection ? m_playlistSelection->currentPlaylist() : nullptr;
-            if(playlist) {
-                m_playlistHandler->replacePlaylistTracks(playlist->id(), tracks);
-            }
-            else {
-                playlist = m_playlistHandler->createTempPlaylist(QStringLiteral("Library Selection"), tracks);
-                if(playlist && m_playlistSelection) {
-                    m_playlistSelection->changeCurrentPlaylist(playlist->id());
-                }
+            const QString coverId = tracks.front().extraTag(QStringLiteral("NAVIDROME_COVER_ID")).value(0);
+            if(!coverId.isEmpty() && m_coverProvider) {
+                const QUrl coverUrl = buildSubsonicUrl(QStringLiteral("getCoverArt"), {{QStringLiteral("id"), coverId}});
+                m_coverProvider->fetchCoverIfNeeded(coverId, coverUrl, tracks);
             }
 
-            if(playlist) {
-                m_playlistHandler->changeActivePlaylist(playlist);
-                if(autoPlay && m_playerController) {
-                    m_playerController->startPlayback(playlist);
-                }
+            Fooyin::Playlist* playlist = m_playlistSelection ? m_playlistSelection->currentPlaylist() : nullptr;
+        
+        if(playlist) {
+            m_playlistHandler->replacePlaylistTracks(playlist->id(), tracks);
+        }
+        
+        else {
+            playlist = m_playlistHandler->createTempPlaylist(QStringLiteral("Library Selection"), tracks);
+            
+            if(playlist && m_playlistSelection) {
+                m_playlistSelection->changeCurrentPlaylist(playlist->id());
             }
         }
 
-
-    });
+        if(playlist) {
+            m_playlistHandler->changeActivePlaylist(playlist);
+            if(autoPlay && m_playerController) {
+                m_playerController->startPlayback(playlist);
+            }
+        }
+    } 
+}
+);
 }

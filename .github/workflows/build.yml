@@ -27,9 +27,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ninja-build jq curl libgl1-mesa-dev libxkbcommon-dev
 
-      - name: Download Fooyin Linux SDK
+          - name: Download Fooyin Linux SDK
+        id: sdk
         env:
-          FOOYIN_RELEASE_TAG: latest
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p fooyin-sdk
@@ -38,14 +38,26 @@ jobs:
           else
             gh release download "$FOOYIN_RELEASE_TAG" --repo fooyin/fooyin --pattern "fooyin-sdk-*-linux-x64-*.tar.xz" -D /tmp
           fi
-          tar -xJf /tmp/fooyin-sdk-*-linux-x64-*.tar.xz -C fooyin-sdk --strip-components=1
+          ARCHIVE=$(ls /tmp/fooyin-sdk-*-linux-x64-*.tar.xz | head -n1)
+          tar -xJf "$ARCHIVE" -C fooyin-sdk --strip-components=1
           cat fooyin-sdk/sdk-manifest.json
+          QT_VER=$(python3 -c "
+          import json, re
+          d = json.load(open('fooyin-sdk/sdk-manifest.json'))
+          v = d.get('qt_version') or d.get('qtVersion') or d.get('qt') or ''
+          m = re.search(r'(\d+\.\d+\.\d+)', str(v)) or re.search(r'qt(\d+\.\d+\.\d+)', '$ARCHIVE')
+          print(m.group(1) if m else '6.8.2')
+          ")
+          echo "Detected Qt version: $QT_VER"
+          echo "qt_version=$QT_VER" >> "$GITHUB_OUTPUT"
 
-      - name: Install matching Qt 6
+      - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
-          version: '6.8.*'
-          modules: 'qtnetwork'
+          version: ${{ steps.sdk.outputs.qt_version }}
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
 
       - name: Configure & Package Plugin
         run: |
@@ -69,7 +81,8 @@ jobs:
       - name: Setup MSVC & Ninja
         uses: ilammy/msvc-dev-cmd@v1
 
-      - name: Download Fooyin Windows SDK
+          - name: Download Fooyin Windows SDK
+        id: sdk
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
@@ -86,12 +99,25 @@ jobs:
           Move-Item "$($inner.FullName)\*" fooyin-sdk
           Get-Content fooyin-sdk\sdk-manifest.json
 
-      - name: Install matching Qt 6
+          $manifest = Get-Content fooyin-sdk\sdk-manifest.json | ConvertFrom-Json
+          $rawQt = "$($manifest.qt_version)$($manifest.qtVersion)$($manifest.qt)"
+          if ($rawQt -match '(\d+\.\d+\.\d+)') {
+            $qtVer = $Matches[1]
+          } elseif ($zip.Name -match 'qt(\d+\.\d+\.\d+)') {
+            $qtVer = $Matches[1]
+          } else {
+            $qtVer = "6.8.2"
+          }
+          Write-Host "Detected Qt version: $qtVer"
+          "qt_version=$qtVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
-          version: '6.8.*'
-          arch: 'win64_msvc2022_64'
-          modules: 'qtnetwork'
+          version: ${{ steps.sdk.outputs.qt_version }}
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
 
       - name: Configure & Package Plugin
         shell: pwsh

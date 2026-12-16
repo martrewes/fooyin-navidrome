@@ -2,7 +2,10 @@
 
 Browse and stream music from a [Navidrome](https://navidrome.org) / Subsonic server in [fooyin](https://fooyin.org)
 
+[![Build Fooyin Plugin Status](https://github.com/martrewes/fooyin-navidrome/actions/workflows/build.yml/badge.svg)](https://github.com/martrewes/fooyin-navidrome/actions/workflows/build.yml)
+
 ![img](./img/Screenshot.png)
+
 <sup>Shown here with a custom layout with a Tab Stack to include both local and Navidrome sources. For more information see the Fooyin [documentation](https://docs.fooyin.org/en/latest/quick-start/understanding-layouts.html)<sup>
 
 ## Features

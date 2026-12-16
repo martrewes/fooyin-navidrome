@@ -38,6 +38,7 @@ NavidromeSettingsWidget::NavidromeSettingsWidget(Fooyin::SettingsManager* settin
     , m_passEdit(new QLineEdit(this))
     , m_nowPlayingCheck(new QCheckBox(tr("Report Now Playing status to Navidrome"), this))
     , m_scrobbleCheck(new QCheckBox(tr("Scrobble played tracks to Navidrome"), this))
+    , m_favouriteSyncCheck(new QCheckBox(tr("Sync favourites (Loved ↔ Navidrome starred)"), this))
     , m_testBtn(new QPushButton(tr("Test Connection"), this))
     , m_statusLabel(new QLabel(this))
 {
@@ -71,6 +72,7 @@ NavidromeSettingsWidget::NavidromeSettingsWidget(Fooyin::SettingsManager* settin
     auto* playbackLayout = new QVBoxLayout(playbackGroup);
     playbackLayout->addWidget(m_nowPlayingCheck);
     playbackLayout->addWidget(m_scrobbleCheck);
+    playbackLayout->addWidget(m_favouriteSyncCheck);
 
     mainLayout->addWidget(connGroup);
     mainLayout->addWidget(playbackGroup);

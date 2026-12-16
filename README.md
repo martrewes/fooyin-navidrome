@@ -3,7 +3,7 @@
 Browse and stream music from a [Navidrome](https://navidrome.org) / Subsonic server in [fooyin](https://fooyin.org)
 
 ![img](./img/Screenshot.png)
-<sup>Shown here with a custom layout with a Tab Stack to include both local and Navidrome sources. For more information see the Fooyin [documentation](https://docs.fooyin.org/en/latest/quick-start/understanding-layouts.html)<sup>
+<sup>Shown here with a custom layout with a Tab Stack to include both local and Navidrome sources. For more information see the Fooyin [documentation](https://docs.fooyin.org/en/latest/quick-start/understanding-layouts.html). Font is `FiraCode Nerd Font Propo`<sup>
 
 ## Features
 - **Artist & Album Browser:** Dual-pane (`Album Artist` | `Album`) library widget designed for fooyin's Layout Editing Mode.

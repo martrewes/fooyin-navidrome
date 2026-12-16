@@ -29,6 +29,7 @@ jobs:
 
       - name: Download Fooyin Linux SDK
         env:
+          FOOYIN_RELEASE_TAG: latest
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p fooyin-sdk

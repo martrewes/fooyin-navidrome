@@ -89,9 +89,11 @@ jobs:
           $qtVer = "${{ steps.sdk.outputs.qt_version }}"
           $verCompact = $qtVer -replace '\.', ''
           $baseUrl = "https://" + "mirrors.dotsrc.org/qtproject/online/qtsdkrepository/windows_x86/desktop/qt6_${verCompact}/qt6_${verCompact}_msvc2022_64"
-          [xml]$updates = Invoke-RestMethod -Uri "$baseUrl/Updates.xml"
+          [xml]$updates = (Invoke-WebRequest -Uri "$baseUrl/Updates.xml").Content
 
-          $pkg = $updates.Updates.PackageUpdate | Where-Object { $_.Name -like "*.qtbase*" } | Select-Object -First 1
+          $allPkgs = $updates.Updates.PackageUpdate
+          Write-Host "Packages in Updates.xml: $($allPkgs.Name -join ', ')"
+          $pkg = $allPkgs | Where-Object { $_.Name -like "*qtbase*" } | Select-Object -First 1
           Write-Host "Matched package: $($pkg.Name)"
           $archives = ($pkg.DownloadableArchives -split ',') | ForEach-Object { $_.Trim() } | Where-Object { $_ }
 

@@ -81,7 +81,7 @@ jobs:
       - name: Setup MSVC & Ninja
         uses: ilammy/msvc-dev-cmd@v1
 
-          - name: Download Fooyin Windows SDK
+      - name: Download Fooyin Windows SDK
         id: sdk
         env:
           GH_TOKEN: ${{ github.token }}

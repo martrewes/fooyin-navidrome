@@ -6,29 +6,22 @@ on:
     tags: [ 'v*' ]
   pull_request:
   workflow_dispatch:
-    inputs:
-      fooyin_tag:
-        description: 'Fooyin release tag (e.g. v0.9.0, or leave empty for latest)'
-        required: false
-        default: ''
 
-permissions:
-  contents: write
+env:
+  FOOYIN_RELEASE_TAG: latest
 
 jobs:
   build-linux:
-    name: Linux (x64)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - name: Install build dependencies
+      - name: Install system & Qt 6 dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build jq curl libgl1-mesa-dev libxkbcommon-dev
+          sudo apt-get install -y ninja-build libgl1-mesa-dev libxkbcommon-dev qt6-base-dev
 
       - name: Download Fooyin Linux SDK
-        id: sdk
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -41,45 +34,24 @@ jobs:
           ARCHIVE=$(ls /tmp/fooyin-sdk-*-linux-x64-*.tar.xz | head -n1)
           tar -xJf "$ARCHIVE" -C fooyin-sdk --strip-components=1
           cat fooyin-sdk/sdk-manifest.json
-          QT_VER=$(python3 -c "
-          import json, re
-          d = json.load(open('fooyin-sdk/sdk-manifest.json'))
-          v = d.get('qt_version') or d.get('qtVersion') or d.get('qt') or ''
-          m = re.search(r'(\d+\.\d+\.\d+)', str(v)) or re.search(r'qt(\d+\.\d+\.\d+)', '$ARCHIVE')
-          print(m.group(1) if m else '6.8.2')
-          ")
-          echo "Detected Qt version: $QT_VER"
-          echo "qt_version=$QT_VER" >> "$GITHUB_OUTPUT"
 
-      - name: Install Qt
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: ${{ steps.sdk.outputs.qt_version }}
-          host: linux
-          target: desktop
-          arch: linux_gcc_64
-
-      - name: Configure & Package Plugin
+      - name: Configure and build .fyplugin
         run: |
           cmake -S . -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_PREFIX_PATH="$PWD/fooyin-sdk;$Qt6_DIR"
+            -DCMAKE_PREFIX_PATH="$PWD/fooyin-sdk"
           cmake --build build --target package_plugin
 
-      - name: Upload Linux .fyplugin
-        uses: actions/upload-artifact@v4
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v5
         with:
           name: navidrome-linux-x64
           path: build/*.fyplugin
 
   build-windows:
-    name: Windows (x64)
-    runs-on: windows-latest
+    runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup MSVC & Ninja
-        uses: ilammy/msvc-dev-cmd@v1
+      - uses: actions/checkout@v5
 
       - name: Download Fooyin Windows SDK
         id: sdk
@@ -106,7 +78,7 @@ jobs:
           } elseif ($zip.Name -match 'qt(\d+\.\d+\.\d+)') {
             $qtVer = $Matches[1]
           } else {
-            $qtVer = "6.8.2"
+            $qtVer = "6.8.3"
           }
           Write-Host "Detected Qt version: $qtVer"
           "qt_version=$qtVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
@@ -119,32 +91,39 @@ jobs:
           target: desktop
           arch: win64_msvc2022_64
 
-      - name: Configure & Package Plugin
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Configure and build .fyplugin
         shell: pwsh
         run: |
           cmake -S . -B build -G Ninja `
             -DCMAKE_BUILD_TYPE=Release `
-            -DCMAKE_PREFIX_PATH="$PWD/fooyin-sdk;$env:Qt6_DIR"
+            -DCMAKE_PREFIX_PATH="$PWD\fooyin-sdk;$env:Qt6_DIR"
           cmake --build build --target package_plugin
 
-      - name: Upload Windows .fyplugin
-        uses: actions/upload-artifact@v4
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v5
         with:
           name: navidrome-windows-x64
           path: build/*.fyplugin
 
   release:
-    name: Create GitHub Release
     needs: [ build-linux, build-windows ]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - name: Download all artifacts
+        uses: actions/download-artifact@v5
         with:
-          path: artifacts
+          path: dist
           merge-multiple: true
 
-      - name: Publish Release
+      - name: Attach .fyplugin bundles to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: artifacts/*.fyplugin
+          files: dist/*.fyplugin

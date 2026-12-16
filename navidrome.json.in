@@ -1,6 +1,6 @@
 {
     "Name": "Navidrome Browser",
-    "Version": "0.3.0",
+    "Version": "0.5.0",
     "License": "GPL-3.0",
     "Category": "Library",
     "Description": "Browse and stream music from a Navidrome / Subsonic server.",

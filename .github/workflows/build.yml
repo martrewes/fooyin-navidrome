@@ -91,11 +91,9 @@ jobs:
           $baseUrl = "https://" + "mirrors.dotsrc.org/qtproject/online/qtsdkrepository/windows_x86/desktop/qt6_${verCompact}/qt6_${verCompact}_msvc2022_64"
           [xml]$updates = (Invoke-WebRequest -Uri "$baseUrl/Updates.xml").Content
 
-          $allPkgs = $updates.Updates.PackageUpdate
-          Write-Host "Packages in Updates.xml: $($allPkgs.Name -join ', ')"
-          $pkg = $allPkgs | Where-Object { $_.Name -like "*qtbase*" } | Select-Object -First 1
-          Write-Host "Matched package: $($pkg.Name)"
-          $archives = ($pkg.DownloadableArchives -split ',') | ForEach-Object { $_.Trim() } | Where-Object { $_ }
+          $pkgName = "qt.qt6.${verCompact}.win64_msvc2022_64"
+          $pkg = $updates.Updates.PackageUpdate | Where-Object { $_.Name -eq $pkgName } | Select-Object -First 1
+          $archives = ($pkg.DownloadableArchives -split ',') | ForEach-Object { $_.Trim() } | Where-Object { $_ -like "*qtbase*" }
 
           $qtOut = "$env:RUNNER_WORKSPACE\Qt"
           New-Item -ItemType Directory -Force -Path $qtOut | Out-Null

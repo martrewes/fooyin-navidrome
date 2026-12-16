@@ -87,12 +87,13 @@ jobs:
         shell: pwsh
         run: |
           pip install --quiet aqtinstall
+          $mirror = "https://" + "mirrors.ocf.berkeley.edu/qt"
           @"
           [aqt]
-          baseurl: https://berkeley.edu
+          baseurl: $mirror
 
           [mirrors]
-          trusted_mirrors: https://berkeley.edu
+          trusted_mirrors: $mirror
           "@ | Set-Content -Path "$env:TEMP\aqt.ini"
 
           $qtVer = "${{ steps.sdk.outputs.qt_version }}"
@@ -104,6 +105,7 @@ jobs:
           $qtRoot = Get-ChildItem "$env:RUNNER_WORKSPACE\Qt\$qtVer\*" | Select-Object -First 1
           "QT_ROOT_DIR=$($qtRoot.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
           "$($qtRoot.FullName)\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+
 
       - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@v1

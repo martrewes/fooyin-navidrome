@@ -91,7 +91,8 @@ jobs:
           $baseUrl = "https://" + "mirrors.dotsrc.org/qtproject/online/qtsdkrepository/windows_x86/desktop/qt6_${verCompact}/qt6_${verCompact}_msvc2022_64"
           [xml]$updates = Invoke-RestMethod -Uri "$baseUrl/Updates.xml"
 
-          $pkg = $updates.Updates.PackageUpdate | Where-Object { $_.Name -like "*.qtbase" } | Select-Object -First 1
+          $pkg = $updates.Updates.PackageUpdate | Where-Object { $_.Name -like "*.qtbase*" } | Select-Object -First 1
+          Write-Host "Matched package: $($pkg.Name)"
           $archives = ($pkg.DownloadableArchives -split ',') | ForEach-Object { $_.Trim() } | Where-Object { $_ }
 
           $qtOut = "$env:RUNNER_WORKSPACE\Qt"
@@ -106,10 +107,11 @@ jobs:
             7z x $dest "-o$qtOut" -y | Out-Null
           }
 
-          $qtRoot = Get-ChildItem "$qtOut\$qtVer\*" | Select-Object -First 1
-          Write-Host "Installed Qt to $($qtRoot.FullName)"
-          "QT_ROOT_DIR=$($qtRoot.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
-          "$($qtRoot.FullName)\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          $qtConfig = Get-ChildItem -Path $qtOut -Recurse -Filter "Qt6Config.cmake" | Select-Object -First 1
+          $qtRoot = $qtConfig.Directory.Parent.Parent.Parent.FullName
+          Write-Host "Installed Qt to $qtRoot"
+          "QT_ROOT_DIR=$qtRoot" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "$qtRoot\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
 
       - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@v1
